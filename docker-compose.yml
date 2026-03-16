@@ -1,0 +1,47 @@
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: engagement_postgres
+    environment:
+      POSTGRES_USER:     postgres
+      POSTGRES_PASSWORD: postgres123
+      POSTGRES_DB:       postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  temporal:
+    image: temporalio/auto-setup:1.24.2
+    container_name: engagement_temporal
+    environment:
+      DB:             postgres12
+      DB_PORT:        5432
+      POSTGRES_USER:  postgres
+      POSTGRES_PWD:   postgres123
+      POSTGRES_SEEDS: postgres
+    ports:
+      - "7233:7233"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  temporal-ui:
+    image: temporalio/ui:2.26.2
+    container_name: engagement_temporal_ui
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+    ports:
+      - "3001:8080"
+    depends_on:
+      - temporal
+
+volumes:
+  postgres_data:
